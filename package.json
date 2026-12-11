@@ -1,0 +1,13 @@
+{
+  "name": "valoseek-gate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Human-check gate (tether puzzle) with server-side verification",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

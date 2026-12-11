@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dock the Shape</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.5 Arial, Helvetica, sans-serif;
+      color: #efeeeb;
+      background: #101010;
+      --soft: #9c9b97;
+      --shell: clamp(17px, 3.2vw, 40px);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 12%, #1c1c1b 0, #111 54%, #0e0e0e 84%);
+    }
+
+    body::before {
+      position: fixed;
+      z-index: 3;
+      inset: 0;
+      background: var(--grain, none) repeat;
+      opacity: .14;
+      pointer-events: none;
+      content: '';
+    }
+
+    .frame { margin-inline: var(--shell); }
+    .masthead, .page-foot { border-color: #333331; }
+    .masthead {
+      display: flex;
+      min-height: 82px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #333331;
+    }
+    .mark { width: 30px; height: 24px; color: #c1c0bb; }
+    .mono {
+      font: 700 11px/1.25 Consolas, "Courier New", monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .masthead span { color: #888782; }
+    main {
+      width: min(100% - 32px, 650px);
+      margin-inline: auto;
+      padding: 48px 0 60px;
+    }
+
+    .intro { margin-bottom: 37px; text-align: center; }
+    .intro .mono { margin: 0 0 15px; color: #84837f; }
+    h1 {
+      margin: 0;
+      font-size: clamp(36px, 5.2vw, 56px);
+      font-weight: 400;
+      line-height: 1.04;
+      letter-spacing: -.062em;
+    }
+    h1 em {
+      color: #b0aea8;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      letter-spacing: -.052em;
+    }
+    .lead {
+      max-width: 430px;
+      margin: 16px auto 0;
+      padding: 0 9px;
+      color: var(--soft);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .puzzle {
+      width: min(100%, 474px);
+      margin-inline: auto;
+      padding: clamp(15px, 4vw, 27px);
+      border: 1px solid #51514f;
+      border-radius: 20px;
+      background: linear-gradient(160deg, #1d1d1c, #171717 70%);
+      box-shadow: inset 0 0 0 1px #ffffff12, 0 28px 55px #0006;
+    }
+    .board {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 414 / 344;
+      border: 1px solid #454543;
+      border-radius: 13px;
+      background: radial-gradient(ellipse at 45% 35%, #232322 0, #1b1b1a 82%);
+    }
+    .board::before {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, #92918b35 .65px, transparent .85px) 10px 10px / 23px 23px;
+      pointer-events: none;
+      content: '';
+    }
+    #field {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      touch-action: none;
+      cursor: grab;
+    }
+    #field.is-held { cursor: grabbing; }
+    #field:focus-visible { outline: 1px solid #deddd9; outline-offset: -3px; }
+
+    .feedback {
+      display: flex;
+      min-height: 69px;
+      align-items: flex-start;
+      padding: 17px 8px 13px;
+      gap: 14px;
+      border-bottom: 1px solid #363635;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .feedback::before {
+      width: 8px;
+      height: 8px;
+      margin-top: 6px;
+      flex: 0 0 8px;
+      border-radius: 50%;
+      background: #93928d;
+      content: '';
+    }
+    .puzzle[data-state="held"] .feedback::before,
+    .puzzle[data-state="solved"] .feedback::before {
+      background: #f0efea;
+      box-shadow: 0 0 12px #fff8;
+    }
+
+    .toolbar {
+      display: flex;
+      min-height: 45px;
+      padding-top: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .policies, .actions { display: flex; align-items: center; gap: 8px; }
+    .policies .mono, .policies span { color: #97958f; }
+    .policies button {
+      padding: 4px 2px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .icon-button {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      place-items: center;
+      border: 1px solid #3e3d3a;
+      border-radius: 50%;
+      background: #171717;
+      color: #aaa9a4;
+      cursor: pointer;
+    }
+    .icon-button:hover, .policies button:hover { color: white; }
+    .icon-button:hover { border-color: #797872; }
+    button:focus-visible { outline: 1px solid #eee; outline-offset: 3px; }
+    .circle-question {
+      display: grid;
+      width: 13px;
+      height: 13px;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font: bold 9px/1 Arial, sans-serif;
+    }
+    .page-foot {
+      padding: 24px 2px 38px;
+      border-top: 1px solid #333331;
+      color: #84837f;
+      font: 11px/1.4 Consolas, monospace;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    dialog {
+      width: min(90%, 410px);
+      padding: 24px;
+      border: 1px solid #5d5c57;
+      border-radius: 15px;
+      background: #222221;
+      color: #efeeeb;
+    }
+    dialog::backdrop { background: #000a; }
+    dialog h2 { margin: 0 0 8px; font-size: 20px; font-weight: 500; }
+    dialog p { color: #c5c3be; }
+    dialog button {
+      padding: 6px 12px;
+      border: 1px solid #666560;
+      border-radius: 7px;
+      background: #292928;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    @media (max-width: 480px) {
+      .masthead { min-height: 60px; }
+      main { padding-block: 36px 40px; }
+      .intro { margin-bottom: 26px; }
+      .lead { font-size: 14px; }
+      .feedback { min-height: 55px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead frame">
+    <canvas id="mark" class="mark" width="60" height="48" aria-hidden="true"></canvas>
+    <span class="mono">Tether · Pull to dock</span>
+  </header>
+
+  <main>
+    <header class="intro">
+      <p class="mono">Dock the shape</p>
+      <h1>Guide the <em>shape home.</em></h1>
+      <p class="lead">Pull the shape by its thread into the outline of the same form. Its own outline attracts, the others push away.</p>
+    </header>
+
+    <section class="puzzle" id="puzzle" aria-label="Shape puzzle">
+      <div class="board">
+        <canvas id="field" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keyboard round-description"></canvas>
+      </div>
+      <p id="keyboard" class="visually-hidden">Press Enter to grab or release the shape. Use the arrow keys to move it. Hold Shift to move more slowly.</p>
+      <p id="round-description" class="visually-hidden"></p>
+      <div class="feedback" role="status" id="feedback">Pull the shape by its thread</div>
+      <div class="toolbar">
+        <div class="policies">
+          <button type="button" class="mono" data-info="privacy">Privacy</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="mono" data-info="terms">Terms</button>
+        </div>
+        <div class="actions">
+          <button type="button" class="icon-button" id="reload" aria-label="Reload">↻</button>
+          <button type="button" class="icon-button" data-info="help" aria-label="Info"><span class="circle-question" aria-hidden="true">?</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-foot frame">Local puzzle</footer>
+
+  <dialog id="info" aria-labelledby="info-title">
+    <h2 id="info-title"></h2>
+    <p id="info-text"></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <script>
+    const field = document.querySelector('#field');
+    const puzzle = document.querySelector('#puzzle');
+    const feedback = document.querySelector('#feedback');
+    const description = document.querySelector('#round-description');
+    const painter = field.getContext('2d');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const width = 414;
+    const height = 344;
+    const home = { x: 62, y: 196 };
+    const ports = [{ x: 360, y: 77 }, { x: 327, y: 170 }, { x: 340, y: 287 }];
+    const labels = { star: 'star', cross: 'cross', circle: 'circle' };
+    const prompts = {
+      ready: 'Pull the shape by its thread',
+      held: 'Guide the shape to its matching outline',
+      wrong: 'This outline repels the shape',
+      retry: 'Pull the shape again',
+      solved: 'Shape docked'
+    };
+
+    let slots, shape, state, pointer, position, target, velocity, pulseAt, lastFrame;
+
+    function announce(next) {
+      if (state === next) return;
+      state = next;
+      puzzle.dataset.state = next;
+      feedback.textContent = prompts[next];
+    }
+
+    function start() {
+      const wasHoldingPointer = pointer !== null && pointer !== undefined && field.hasPointerCapture(pointer);
+      if (wasHoldingPointer) field.releasePointerCapture(pointer);
+      pointer = null;
+      field.classList.remove('is-held');
+      slots = Object.keys(labels);
+      for (let index = slots.length - 1; index > 0; index--) {
+        const picked = Math.floor(Math.random() * (index + 1));
+        [slots[index], slots[picked]] = [slots[picked], slots[index]];
+      }
+      shape = Object.keys(labels)[Math.floor(Math.random() * slots.length)];
+      position = { ...home };
+      target = { ...home };
+      velocity = { x: 0, y: 0 };
+      pulseAt = 0;
+      announce('ready');
+      description.textContent = 'Your shape is a ' + labels[shape] + ' on the left. From top to bottom, the outlines on the right are ' +
+        labels[slots[0]] + ', ' + labels[slots[1]] + ', and ' + labels[slots[2]] + '.';
+    }
+
+    function traceCircle(context, x, y, radius) {
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+    }
+
+    function traceShape(context, kind, x, y, radius) {
+      context.beginPath();
+
+      if (kind === 'circle') {
+        context.arc(x, y, radius * .85, 0, Math.PI * 2);
+        return;
+      }
+
+      if (kind === 'cross') {
+        const points = [
+          [-.33,-1],[.33,-1],[.33,-.33],[1,-.33],[1,.33],[.33,.33],
+          [.33,1],[-.33,1],[-.33,.33],[-1,.33],[-1,-.33],[-.33,-.33]
+        ];
+        points.forEach(([px, py], index) => {
+          if (index === 0) context.moveTo(x + px * radius, y + py * radius);
+          else context.lineTo(x + px * radius, y + py * radius);
+        });
+      } else {
+        for (let index = 0; index < 10; index++) {
+          const angle = -Math.PI / 2 + index * Math.PI / 5;
+          const arm = index % 2 === 0 ? radius : radius * .44;
+          const px = x + Math.cos(angle) * arm;
+          const py = y + Math.sin(angle) * arm;
+          if (index === 0) context.moveTo(px, py);
+          else context.lineTo(px, py);
+        }
+      }
+      context.closePath();
+    }
+
+    function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    function paint(time) {
+      const context = painter;
+      context.setTransform(field.width / width, 0, 0, field.height / height, 0, 0);
+      context.clearRect(0, 0, width, height);
+
+      ports.forEach((port, index) => {
+        const owns = slots[index] === shape;
+        const nearby = distance(target, port) < 70 && state === 'held';
+        const opacity = nearby ? (owns ? .9 : .5) : .42;
+        context.strokeStyle = 'rgba(217,215,208,' + opacity + ')';
+        context.lineWidth = nearby && owns ? 2.4 : 1.9;
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        context.setLineDash([6, 6]);
+        if (nearby && !reduced.matches) context.lineDashOffset = -time / 90;
+        traceCircle(context, port.x, port.y, 30);
+        context.stroke();
+        context.setLineDash([]);
+        context.lineDashOffset = 0;
+        traceShape(context, slots[index], port.x, port.y, 13);
+        context.stroke();
+      });
+
+      if (state === 'ready') {
+        const ripple = reduced.matches ? 0 : (time % 1700) / 1700;
+        context.lineWidth = 2;
+        context.strokeStyle = 'rgba(230,228,221,' + (.44 * (1 - ripple)) + ')';
+        traceCircle(context, home.x, home.y, 26 + ripple * 18);
+        context.stroke();
+        for (let index = 0; index < 3; index++) {
+          const x = home.x + 32 + index * 10;
+          const glow = reduced.matches ? .55 : .32 + .26 * Math.cos(time / 160 - index);
+          context.strokeStyle = 'rgba(229,227,219,' + glow + ')';
+          context.lineWidth = 1.9;
+          context.beginPath();
+          context.moveTo(x, home.y - 6);
+          context.lineTo(x + 6, home.y);
+          context.lineTo(x, home.y + 6);
+          context.stroke();
+        }
+      }
+
+      if (state === 'held') {
+        const span = distance(position, target);
+        context.strokeStyle = 'rgba(222,221,215,.76)';
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo(position.x, position.y);
+        context.quadraticCurveTo(
+          (position.x + target.x) / 2,
+          (position.y + target.y) / 2 + Math.min(span / 9, 12),
+          target.x,
+          target.y
+        );
+        context.stroke();
+        context.fillStyle = '#d9d8d1';
+        traceCircle(context, target.x, target.y, 2.4);
+        context.fill();
+      }
+
+      if (state === 'solved' && !reduced.matches) {
+        const age = Math.min(1, (time - pulseAt) / 650);
+        context.lineWidth = 2;
+        context.strokeStyle = 'rgba(244,242,235,' + (.8 * (1 - age)) + ')';
+        traceCircle(context, position.x, position.y, 24 + age * 29);
+        context.stroke();
+      }
+
+      context.fillStyle = '#f2f1e9';
+      context.shadowColor = '#f6f5eb73';
+      context.shadowBlur = state === 'solved' ? 22 : 13;
+      traceCircle(context, position.x, position.y, 19);
+      context.fill();
+      context.shadowBlur = 0;
+      context.fillStyle = '#151514';
+      traceShape(context, shape, position.x, position.y, 8.5);
+      context.fill();
+    }
+
+    function frame(time) {
+      const dt = lastFrame === undefined ? 1 : Math.min(2, (time - lastFrame) / 16.67);
+      lastFrame = time;
+
+      if (state === 'held') {
+        let fx = (target.x - position.x) * .063;
+        let fy = (target.y - position.y) * .063;
+        for (let index = 0; index < ports.length; index++) {
+          const port = ports[index];
+          const dx = port.x - position.x;
+          const dy = port.y - position.y;
+          const d = Math.hypot(dx, dy);
+          if (d === 0 || d > 78) continue;
+          const strength = (1 - d / 78) * (slots[index] === shape ? 1.9 : -4.1);
+          fx += dx / d * strength;
+          fy += dy / d * strength;
+        }
+        velocity.x = (velocity.x + fx * dt) * Math.pow(.72, dt);
+        velocity.y = (velocity.y + fy * dt) * Math.pow(.72, dt);
+        position.x = Math.min(width - 22, Math.max(22, position.x + velocity.x * dt));
+        position.y = Math.min(height - 22, Math.max(22, position.y + velocity.y * dt));
+      } else {
+        const speed = state === 'solved' ? .24 : .13;
+        const ratio = reduced.matches ? 1 : 1 - Math.pow(1 - speed, dt);
+        position.x += (target.x - position.x) * ratio;
+        position.y += (target.y - position.y) * ratio;
+        if ((state === 'retry' || state === 'wrong') && distance(position, home) < 1.6) announce('ready');
+      }
+
+      paint(time);
+      requestAnimationFrame(frame);
+    }
+
+    function local(event) {
+      const rect = field.getBoundingClientRect();
+      return {
+        x: Math.min(width - 20, Math.max(20, (event.clientX - rect.left) / rect.width * width)),
+        y: Math.min(height - 20, Math.max(20, (event.clientY - rect.top) / rect.height * height))
+      };
+    }
+
+    function hold(point) {
+      target = point;
+      velocity = { x: 0, y: 0 };
+      field.classList.add('is-held');
+      announce('held');
+    }
+
+    function release() {
+      field.classList.remove('is-held');
+      const match = ports[slots.indexOf(shape)];
+      const wrong = ports.some(port => port !== match && distance(target, port) <= 38);
+
+      if (!wrong && (distance(position, match) <= 35 || distance(target, match) <= 32)) {
+        target = { ...match };
+        pulseAt = performance.now();
+        announce('solved');
+        return;
+      }
+      target = { ...home };
+      announce(wrong ? 'wrong' : 'retry');
+    }
+
+    function cancel() {
+      pointer = null;
+      field.classList.remove('is-held');
+      target = { ...home };
+      announce('retry');
+    }
+
+    field.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || state === 'solved' || state === 'held') return;
+      const point = local(event);
+      const nearPiece = distance(point, position) <= 30;
+      const nearThread = point.x >= position.x + 12 && point.x <= position.x + 65 &&
+        Math.abs(point.y - position.y) <= 22;
+      if (!nearPiece && !nearThread) return;
+      pointer = event.pointerId;
+      field.setPointerCapture(pointer);
+      field.focus({ preventScroll: true });
+      hold(point);
+    });
+
+    field.addEventListener('pointermove', event => {
+      if (event.pointerId === pointer) target = local(event);
+    });
+
+    field.addEventListener('pointerup', event => {
+      if (event.pointerId !== pointer) return;
+      target = local(event);
+      pointer = null;
+      release();
+    });
+
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      field.addEventListener(type, event => {
+        if (event.pointerId === pointer) cancel();
+      });
+    }
+
+    field.addEventListener('keydown', event => {
+      if (pointer !== null || state === 'solved') return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (state === 'held') release();
+        else hold({ ...position });
+        return;
+      }
+
+      const moves = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
+      const move = moves[event.key];
+      if (!move || state !== 'held') return;
+      event.preventDefault();
+      const step = event.shiftKey ? 7 : 20;
+      target.x = Math.min(width - 20, Math.max(20, target.x + move[0] * step));
+      target.y = Math.min(height - 20, Math.max(20, target.y + move[1] * step));
+    });
+
+    function resize() {
+      const rect = field.getBoundingClientRect();
+      const density = Math.min(3, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(rect.width * density));
+      const h = Math.max(1, Math.round(rect.height * density));
+      if (field.width !== w || field.height !== h) {
+        field.width = w;
+        field.height = h;
+      }
+    }
+
+    function paintMark() {
+      const mark = document.querySelector('#mark').getContext('2d');
+      mark.scale(2, 2);
+      mark.strokeStyle = '#c1c0bb';
+      mark.lineWidth = 1.1;
+      mark.lineCap = 'round';
+      mark.beginPath();
+      mark.moveTo(3, 17);
+      mark.bezierCurveTo(8, 3, 10, 4, 14, 14);
+      mark.bezierCurveTo(19, 24, 23, 7, 26, 6);
+      mark.stroke();
+      mark.beginPath();
+      mark.moveTo(3, 17);
+      mark.lineTo(25, 17);
+      mark.stroke();
+    }
+
+    function addTexture() {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 96;
+      const context = tile.getContext('2d');
+      const texture = context.createImageData(96, 96);
+
+      for (let index = 0; index < texture.data.length; index += 4) {
+        const shade = Math.random() > .5 ? 255 : 0;
+        texture.data[index] = shade;
+        texture.data[index + 1] = shade;
+        texture.data[index + 2] = shade;
+        texture.data[index + 3] = Math.floor(Math.random() * 32);
+      }
+      context.putImageData(texture, 0, 0);
+      document.body.style.setProperty('--grain', 'url(' + tile.toDataURL() + ')');
+    }
+
+    const info = document.querySelector('#info');
+    const texts = {
+      help: ['How to play', 'Pull the marked shape into its matching outline. Use Enter to grab or release, arrow keys to move, and Shift for finer control.'],
+      privacy: ['Privacy', 'This local puzzle does not send responses or browser data.'],
+      terms: ['Terms', 'This standalone file is a playable demonstration.']
+    };
+    for (const button of document.querySelectorAll('[data-info]')) {
+      button.addEventListener('click', () => {
+        const [title, text] = texts[button.dataset.info];
+        document.querySelector('#info-title').textContent = title;
+        document.querySelector('#info-text').textContent = text;
+        info.showModal();
+      });
+    }
+    document.querySelector('#reload').addEventListener('click', start);
+    start();
+    resize();
+    new ResizeObserver(resize).observe(field);
+    paintMark();
+    addTexture();
+    requestAnimationFrame(frame);
+  </script>
+  <script>
+  (function () {
+    'use strict';
+    var log = [], t0 = 0, busy = false, sentToken = null;
+
+    var _announce = announce;
+    announce = function (next) {
+      _announce(next);
+      if (next === 'held') { t0 = performance.now(); log = []; }
+      if (next === 'solved') send();
+    };
+
+    setInterval(function () {
+      if (state === 'held' && log.length < 900) {
+        log.push([Math.round(position.x), Math.round(position.y), Math.round(performance.now() - t0)]);
+      }
+    }, 60);
+
+    function send() {
+      if (busy) return;
+      busy = true;
+      var payload = {
+        shape: shape,
+        slots: slots,
+        target: { x: Math.round(target.x), y: Math.round(target.y) },
+        position: { x: Math.round(position.x), y: Math.round(position.y) },
+        duration: Math.round(performance.now() - t0),
+        path: log,
+        host: (new URLSearchParams(location.search)).get('h') || ''
+      };
+      fetch('/api/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) {
+          sentToken = d.token;
+          parent.postMessage({ type: 'vg-ok', token: d.token }, '*');
+        } else {
+          busy = false;
+          target = { x: home.x, y: home.y };
+          announce('retry');
+        }
+      }).catch(function () {
+        busy = false;
+        target = { x: home.x, y: home.y };
+        announce('retry');
+      });
+    }
+
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'vg-ping') {
+        parent.postMessage({ type: 'vg-pong', token: sentToken }, '*');
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

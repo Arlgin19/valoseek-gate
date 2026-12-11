@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test landing</title></head>
+<body style="font:16px Arial;background:#fff;padding:40px">
+  <h1>Landing content (should be hidden behind the gate)</h1>
+  <p>This block mimics a panel landing: static HTML plus one script tag.</p>
+  <p id="state">no token</p>
+  <script>
+    document.getElementById('state').textContent = 'token: ' + (localStorage.getItem('vl_gate') || 'none');
+  </script>
+  <script src="/g.js" defer></script>
+</body>
+</html>
