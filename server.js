@@ -182,4 +182,4 @@ const server = http.createServer((req, res) => {
   send(res, 404, 'text/plain', 'not found');
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log('gate on http://127.0.0.1:' + PORT));
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log('gate on ' + PORT));
