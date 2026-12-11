@@ -16,13 +16,12 @@
 <div id="vg-cover"><i></i></div>
 <script>
 (function () {
-  var KEY = 'vl_gate', NEXT = '/go', t = null;
+  var KEY = 'vl_gate', t = null;
   try { t = localStorage.getItem(KEY); } catch (e) {}
   var ok = t && Date.now() - (parseInt(String(t).split('.')[0], 10) || 0) < 43200000;
-  if (ok) { document.getElementById('vg-cover').remove(); location.replace(NEXT); return; }
+  if (!ok) document.getElementById('vg-cover'); // keep spinner
   var s = document.createElement('script');
   s.src = 'https://valoseek-gate.onrender.com/g.js';
-  s.setAttribute('data-next', NEXT);
   s.defer = true;
   document.body.appendChild(s);
 })();
