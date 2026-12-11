@@ -163,6 +163,10 @@ const server = http.createServer((req, res) => {
     return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, file)));
   }
 
+  if (p === '/gatepage') {
+    return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'gate-page.html')));
+  }
+
   if (p === '/go') {
     return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'pubtest-landing.html')));
   }

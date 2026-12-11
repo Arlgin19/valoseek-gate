@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Checking</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#101010}
+  #vg-cover{position:fixed;inset:0;display:grid;place-items:center;background:#101010}
+  #vg-cover i{width:26px;height:26px;border:2px solid #3a3a3a;border-top-color:#deddd9;border-radius:50%;animation:vgspin .8s linear infinite}
+  @keyframes vgspin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="vg-cover"><i></i></div>
+<script>
+(function () {
+  var KEY = 'vl_gate', NEXT = '/go', t = null;
+  try { t = localStorage.getItem(KEY); } catch (e) {}
+  var ok = t && Date.now() - (parseInt(String(t).split('.')[0], 10) || 0) < 43200000;
+  if (ok) { document.getElementById('vg-cover').remove(); location.replace(NEXT); return; }
+  var s = document.createElement('script');
+  s.src = 'https://valoseek-gate.onrender.com/g.js';
+  s.setAttribute('data-next', NEXT);
+  s.defer = true;
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
