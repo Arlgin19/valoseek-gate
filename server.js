@@ -64,6 +64,7 @@ function tokenOk(token, req) {
 
 const PUZZLE = fs.readFileSync(path.join(__dirname, 'puzzle.html'));
 const GJS = fs.readFileSync(path.join(__dirname, 'g.js'));
+const LANDING = fs.readFileSync(path.join(__dirname, 'landing.html'));
 
 function send(res, code, type, body, extra) {
   const headers = Object.assign({ 'Content-Type': type, 'Cache-Control': 'no-store' }, extra || {});
@@ -168,8 +169,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (p === '/landing.html') {
-    return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'landing.html')), {
-      'Access-Control-Allow-Origin': '*'
+    const tok = u.searchParams.get('t');
+    if (!tokenOk(tok, req)) return send(res, 403, 'text/plain', 'forbidden');
+    return send(res, 200, 'text/html; charset=utf-8', LANDING, {
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'private, max-age=60'
     });
   }
 

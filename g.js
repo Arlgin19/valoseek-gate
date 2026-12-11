@@ -30,6 +30,11 @@
   }
 
   var landingCache = null;
+  function fetchLanding(tok) {
+    var url = LANDING + (LANDING.indexOf('?') < 0 ? '?' : '&') + 't=' + encodeURIComponent(tok || '');
+    return fetch(url, { cache: 'no-store' }).then(function (r) { return r.text(); });
+  }
+
   function loadLanding(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var bodyHtml = doc.body ? doc.body.innerHTML : html;
@@ -56,7 +61,7 @@
       .then(function (d) {
         if (d && d.ok) {
           if (NEXT) { location.replace(NEXT); return; }
-          fetch(LANDING, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(loadLanding).catch(function () {});
+          fetchLanding(token).then(loadLanding).catch(function () {});
         } else show();
       })
       .catch(show);
@@ -93,8 +98,7 @@
         if (NEXT) { location.replace(NEXT); return; }
         c.style.transition = 'opacity .2s';
         c.style.opacity = '0';
-        fetch(LANDING, { cache: 'no-store' })
-          .then(function (r) { return r.text(); })
+        fetchLanding(e.data.token)
           .then(function (html) { c.remove(); loadLanding(html); })
           .catch(function () { c.remove(); });
       }
