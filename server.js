@@ -163,6 +163,10 @@ const server = http.createServer((req, res) => {
     return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, file)));
   }
 
+  if (p === '/go') {
+    return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'pubtest-landing.html')));
+  }
+
   if (p === '/api/verify' && req.method === 'POST') {
     return readBody(req, (raw) => {
       if (!rate(req, 'verify', 20, 60000)) return send(res, 429, 'application/json', '{"ok":false,"error":"rate"}');
