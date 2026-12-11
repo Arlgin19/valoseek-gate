@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Public gate test</title></head>
+<body style="font:16px Arial;background:#fff;padding:40px">
+  <h1>Landing (must be covered)</h1>
+  <p id="s">-</p>
+  <script>document.getElementById('s').textContent = 'token: ' + (localStorage.getItem('vl_gate') || 'none');</script>
+  <script src="https://valoseek-gate.onrender.com/g.js" defer></script>
+</body>
+</html>

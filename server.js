@@ -158,8 +158,9 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  if (p === '/test.html') {
-    return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'test.html')));
+  if (p === '/test.html' || p === '/pubtest') {
+    const file = p === '/pubtest' ? 'public-test.html' : 'test.html';
+    return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, file)));
   }
 
   if (p === '/api/verify' && req.method === 'POST') {
