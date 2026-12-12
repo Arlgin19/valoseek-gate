@@ -151,7 +151,7 @@ const server = http.createServer((req, res) => {
   if (p === '/health') return send(res, 200, 'text/plain', 'ok');
 
   if (p === '/g.js' || p === '/gjs') {
-    return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=300' });
+    return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
   }
 
   if (p === '/' || p === '/puzzle.html') {    return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
