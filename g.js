@@ -92,8 +92,10 @@
     document.body.style.overflow = '';
     document.body.style.height = '';
     document.documentElement.style.background = '';
-    var st = document.getElementById('__vg_page_style');
-    if (st) st.remove();
+    var st = document.createElement('style');
+    st.id = '__vg_unhide';
+    st.textContent = 'html,body{overflow:auto!important;height:auto!important}';
+    document.head.appendChild(st);
   }
 
   function show() {
