@@ -38,20 +38,26 @@
   function loadLanding(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var bodyHtml = doc.body ? doc.body.innerHTML : html;
+    var bodyAttrs = doc.body ? doc.body.attributes : [];
+    for (var bi = 0; bi < bodyAttrs.length; bi++) {
+      var an = bodyAttrs[bi].name;
+      if (an !== 'id' && an !== 'class') document.body.setAttribute(an, bodyAttrs[bi].value);
+    }
+    document.title = (doc.querySelector('title') && doc.querySelector('title').textContent) || document.title;
+    var oldHead = document.getElementById('__vg_head');
+    if (oldHead) oldHead.remove();
+    document.documentElement.style.overflow = '';
     document.body.innerHTML = bodyHtml;
-    var title = doc.querySelector('title');
-    if (title) document.title = title.textContent;
     var head = doc.head ? doc.head.innerHTML : '';
     if (head) {
       var holder = document.createElement('div');
       holder.id = '__vg_head';
       holder.innerHTML = head;
       runScripts(holder);
-      var styles = holder.querySelectorAll('style,link');
+      var styles = holder.querySelectorAll('style,link,meta');
       for (var i = 0; i < styles.length; i++) document.head.appendChild(styles[i]);
     }
     runScripts(document.body);
-    document.documentElement.style.overflow = '';
   }
 
   var token = read();
@@ -61,6 +67,7 @@
       .then(function (d) {
         if (d && d.ok) {
           if (NEXT) { location.replace(NEXT); return; }
+          unhide();
           fetchLanding(token).then(loadLanding).catch(function () {});
         } else show();
       })
@@ -79,13 +86,22 @@
     return c;
   }
 
+  function unhide() {
+    document.documentElement.style.overflow = '';
+    document.documentElement.style.height = '';
+    document.body.style.overflow = '';
+    document.body.style.height = '';
+    document.documentElement.style.background = '';
+    var st = document.getElementById('__vg_page_style');
+    if (st) st.remove();
+  }
+
   function show() {
     var c = cover();
     c.innerHTML = '';
     c.style.position = 'fixed';
     c.style.inset = '0';
     document.documentElement.style.overflow = 'hidden';
-
     var fr = document.createElement('iframe');
     fr.src = ORIGIN + '/puzzle.html?h=' + encodeURIComponent(location.hostname);
     fr.style.cssText = 'width:100%;height:100%;border:0;display:block;';
@@ -99,8 +115,8 @@
         c.style.transition = 'opacity .2s';
         c.style.opacity = '0';
         fetchLanding(e.data.token)
-          .then(function (html) { c.remove(); loadLanding(html); })
-          .catch(function () { c.remove(); });
+          .then(function (html) { unhide(); c.remove(); loadLanding(html); })
+          .catch(function () { unhide(); c.remove(); });
       }
       if (e.data.type === 'vg-fail') {
         try { localStorage.removeItem(KEY); } catch (err) {}
