@@ -185,6 +185,11 @@ function handleOurs(req, res, u, p) {
   if (p === '/g.js' || p === '/gjs') {
     return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
   }
+  if (p === '/landing.html') {
+    const tok = u.searchParams.get('t');
+    if (!tokenOk(tok, req)) return send(res, 403, 'text/plain', 'forbidden');
+    return send(res, 200, 'text/html; charset=utf-8', LANDING, { 'Cache-Control': 'private, max-age=60' });
+  }
   if (p === '/puzzle.html') {
     return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
       'Content-Security-Policy': "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'; img-src data:; frame-ancestors *"
