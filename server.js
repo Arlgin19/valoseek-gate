@@ -181,14 +181,20 @@ function verifyRound(body) {
   return { ok: true };
 }
 
+function sendLanding(req, res, u) {
+  const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+  if (!tokenOk(u.searchParams.get('t'), req)) {
+    return send(res, 403, 'text/plain; charset=utf-8', 'forbidden', headers);
+  }
+  return send(res, 200, 'text/html; charset=utf-8', LANDING, headers);
+}
+
 function handleOurs(req, res, u, p) {
   if (p === '/g.js' || p === '/gjs') {
     return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
   }
   if (p === '/landing.html') {
-    const tok = u.searchParams.get('t');
-    if (!tokenOk(tok, req)) return send(res, 403, 'text/plain', 'forbidden');
-    return send(res, 200, 'text/html; charset=utf-8', LANDING, { 'Cache-Control': 'private, max-age=60' });
+    return sendLanding(req, res, u);
   }
   if (p === '/puzzle.html') {
     return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
@@ -267,12 +273,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (p === '/landing.html') {
-    const tok = u.searchParams.get('t');
-    if (!tokenOk(tok, req)) return send(res, 403, 'text/plain', 'forbidden');
-    return send(res, 200, 'text/html; charset=utf-8', LANDING, {
-      'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 'private, max-age=60'
-    });
+    return sendLanding(req, res, u);
   }
 
   if (p === '/go') {
@@ -299,4 +300,4 @@ const server = http.createServer((req, res) => {
   send(res, 404, 'text/plain', 'not found');
 });
 
-server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log('gate on ' + PORT));
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log('gate on ' + server.address().port));

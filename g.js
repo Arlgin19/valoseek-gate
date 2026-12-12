@@ -29,10 +29,32 @@
     }
   }
 
-  var landingCache = null;
   function fetchLanding(tok) {
     var url = LANDING + (LANDING.indexOf('?') < 0 ? '?' : '&') + 't=' + encodeURIComponent(tok || '');
-    return fetch(url, { cache: 'no-store' }).then(function (r) { return r.text(); });
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok || !/text\/html/i.test(r.headers.get('content-type') || '')) {
+        throw new Error('Landing request failed: ' + r.status);
+      }
+      return r.text();
+    });
+  }
+
+  function openLanding(tok) {
+    return fetchLanding(tok).then(function (html) {
+      unhide();
+      loadLanding(html);
+    }).catch(function () {
+      var c = cover();
+      c.innerHTML = '';
+      c.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#101010;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:16px sans-serif';
+      var message = document.createElement('p');
+      message.textContent = 'The page could not be loaded. Please try again.';
+      var retry = document.createElement('button');
+      retry.textContent = 'Try again';
+      retry.onclick = function () { retry.disabled = true; openLanding(tok); };
+      c.appendChild(message);
+      c.appendChild(retry);
+    });
   }
 
   function loadLanding(html) {
@@ -78,8 +100,7 @@
       .then(function (d) {
         if (d && d.ok) {
           if (NEXT) { location.replace(NEXT); return; }
-          unhide();
-          fetchLanding(token).then(loadLanding).catch(function () {});
+          openLanding(token);
         } else show();
       })
       .catch(show);
@@ -121,15 +142,11 @@
     c.appendChild(fr);
 
     window.addEventListener('message', function (e) {
-      if (e.origin !== ORIGIN || !e.data) return;
+      if (e.origin !== ORIGIN || e.source !== fr.contentWindow || !e.data) return;
       if (e.data.type === 'vg-ok' && tokenOk(e.data.token)) {
         try { localStorage.setItem(KEY, e.data.token); } catch (err) {}
         if (NEXT) { location.replace(NEXT); return; }
-        c.style.transition = 'opacity .2s';
-        c.style.opacity = '0';
-        fetchLanding(e.data.token)
-          .then(function (html) { unhide(); c.remove(); loadLanding(html); })
-          .catch(function () { unhide(); c.remove(); });
+        openLanding(e.data.token);
       }
       if (e.data.type === 'vg-fail') {
         try { localStorage.removeItem(KEY); } catch (err) {}
