@@ -227,7 +227,7 @@ const server = http.createServer((req, res) => {
   // --- proxy mode: everything not ours goes to the panel -----------------------
   if (UPSTREAM) {
     const isOurs =
-      p === '/g.js' || p === '/puzzle.html' || p === '/api/verify' || p === '/check';
+      p === '/g.js' || p === '/puzzle.html' || p === '/api/verify' || p === '/check' || p === '/landing.html';
 
     if (isOurs) {
       return handleOurs(req, res, u, p);
