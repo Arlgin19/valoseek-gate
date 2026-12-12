@@ -189,6 +189,12 @@ function sendLanding(req, res, u) {
   return send(res, 200, 'text/html; charset=utf-8', LANDING, headers);
 }
 
+function verifiedResult(req, body) {
+  const result = { ok: true, token: issueToken(req) };
+  if (body.includeLanding === true) result.landing = LANDING.toString('utf8');
+  return JSON.stringify(result);
+}
+
 function handleOurs(req, res, u, p) {
   if (p === '/g.js' || p === '/gjs') {
     return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
@@ -209,7 +215,7 @@ function handleOurs(req, res, u, p) {
       const r = verifyRound(body);
       if (!r.ok) return send(res, 200, 'application/json', JSON.stringify({ ok: false, error: r.why }));
       res.setHeader('Set-Cookie', issuePass());
-      return send(res, 200, 'application/json', JSON.stringify({ ok: true, token: issueToken(req) }));
+      return send(res, 200, 'application/json', verifiedResult(req, body));
     });
   }
   if (p === '/check') {
@@ -287,7 +293,7 @@ const server = http.createServer((req, res) => {
       try { body = JSON.parse(raw || '{}'); } catch (e) { return send(res, 400, 'application/json', '{"ok":false,"error":"json"}'); }
       const r = verifyRound(body);
       if (!r.ok) return send(res, 200, 'application/json', JSON.stringify({ ok: false, error: r.why }));
-      return send(res, 200, 'application/json', JSON.stringify({ ok: true, token: issueToken(req) }));
+      return send(res, 200, 'application/json', verifiedResult(req, body));
     });
   }
 

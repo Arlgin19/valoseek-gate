@@ -56,6 +56,7 @@ for (const proxy of [false, true]) {
     });
     const result = await verified.json();
     assert.equal(result.ok, true);
+    assert.equal(result.landing, undefined);
     const url = base + '/landing.html?t=' + encodeURIComponent(result.token);
     const landing = await fetch(url, { headers });
     assert.equal(landing.status, 200);
@@ -68,9 +69,24 @@ for (const proxy of [false, true]) {
 
     const changedClient = await fetch(url, { headers: { ...headers, 'User-Agent': 'another-client' } });
     assert.equal(changedClient.status, 403);
-    const invalidRound = await fetch(base + '/api/verify', {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}'
+
+    // A fresh solve delivers HTML in the verified response, before another
+    // browsing context can send a request with a different IP or User-Agent.
+    const withLanding = await fetch(base + '/api/verify', {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...solved, includeLanding: true })
     });
-    assert.equal((await invalidRound.json()).ok, false);
+    const delivered = await withLanding.json();
+    assert.equal(delivered.ok, true);
+    assert.equal(delivered.landing, html);
+    assert.equal(withLanding.headers.get('cache-control'), 'no-store');
+
+    const invalidRound = await fetch(base + '/api/verify', {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ includeLanding: true })
+    });
+    const rejected = await invalidRound.json();
+    assert.equal(rejected.ok, false);
+    assert.equal(rejected.landing, undefined);
   });
 }

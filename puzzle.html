@@ -643,6 +643,7 @@
         position: { x: Math.round(position.x), y: Math.round(position.y) },
         duration: Math.round(performance.now() - t0),
         path: log,
+        includeLanding: true,
         host: (new URLSearchParams(location.search)).get('h') || ''
       };
       fetch('/api/verify', {
@@ -652,7 +653,7 @@
       }).then(function (r) { return r.json(); }).then(function (d) {
         if (d && d.ok) {
           sentToken = d.token;
-          parent.postMessage({ type: 'vg-ok', token: d.token }, '*');
+          parent.postMessage({ type: 'vg-ok', token: d.token, landing: d.landing }, '*');
         } else {
           busy = false;
           target = { x: home.x, y: home.y };
