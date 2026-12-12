@@ -13,6 +13,7 @@
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -20,6 +21,8 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8899;
 const SECRET = process.env.GATE_SECRET || 'valoseek-dev-secret-change-me';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const UPSTREAM = process.env.UPSTREAM_ORIGIN || null;   // e.g. 62.60.226.57 — panel origin for proxy mode
+const PUBLIC_HOST = process.env.PUBLIC_HOST || null;     // e.g. valoseek.cc — Host header sent upstream
 
 // same constants as puzzle.html
 const W = 414, H = 344;
@@ -65,6 +68,49 @@ function tokenOk(token, req) {
 const PUZZLE = fs.readFileSync(path.join(__dirname, 'puzzle.html'));
 const GJS = fs.readFileSync(path.join(__dirname, 'g.js'));
 const LANDING = fs.readFileSync(path.join(__dirname, 'landing.html'));
+const GATE_PAGE = fs.readFileSync(path.join(__dirname, 'gate-page.html'));
+
+function hasPassCookie(req) {
+  const cookie = String(req.headers.cookie || '');
+  const m = /(?:^|;\s*)vl_pass=([\w-]+\.[\w-]+)/.exec(cookie);
+  if (!m) return false;
+  const [sig, nonce] = m[1].split('.');
+  const expect = crypto.createHmac('sha256', SECRET).update(nonce).digest('base64url');
+  return sig === expect;
+}
+
+function issuePass() {
+  const nonce = crypto.randomBytes(32).toString('base64url');
+  const sig = crypto.createHmac('sha256', SECRET).update(nonce).digest('base64url');
+  return 'vl_pass=' + sig + '.' + nonce + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200' + (process.env.RENDER === 'true' ? '; Secure' : '');
+}
+
+function proxyToPanel(req, res) {
+  const headers = Object.assign({}, req.headers);
+  delete headers.cookie;
+  headers.host = PUBLIC_HOST || 'valoseek.cc';
+  headers['x-forwarded-proto'] = 'https';
+  headers['x-forwarded-for'] = ip(req);
+  headers.connection = 'close';
+  const opts = {
+    host: UPSTREAM,
+    port: 443,
+    servername: 'valoseek.cc',
+    path: req.url,
+    method: req.method,
+    headers,
+    rejectUnauthorized: false,
+    timeout: 30000
+  };
+  const preq = https.request(opts, pres => {
+    const h = Object.assign({}, pres.headers);
+    res.writeHead(pres.statusCode || 502, h);
+    pres.pipe(res);
+  });
+  preq.on('timeout', () => { preq.destroy(); try { res.writeHead(504); res.end('upstream timeout'); } catch (e) {} });
+  preq.on('error', () => { try { res.writeHead(502); res.end('upstream error'); } catch (e) {} });
+  req.pipe(preq);
+}
 
 function send(res, code, type, body, extra) {
   const headers = Object.assign({ 'Content-Type': type, 'Cache-Control': 'no-store' }, extra || {});
@@ -135,6 +181,34 @@ function verifyRound(body) {
   return { ok: true };
 }
 
+function handleOurs(req, res, u, p) {
+  if (p === '/g.js' || p === '/gjs') {
+    return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
+  }
+  if (p === '/puzzle.html') {
+    return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
+      'Content-Security-Policy': "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'; img-src data:; frame-ancestors *"
+    });
+  }
+  if (p === '/api/verify' && req.method === 'POST') {
+    return readBody(req, (raw) => {
+      if (!rate(req, 'verify', 20, 60000)) return send(res, 429, 'application/json', '{"ok":false,"error":"rate"}');
+      let body;
+      try { body = JSON.parse(raw || '{}'); } catch (e) { return send(res, 400, 'application/json', '{"ok":false,"error":"json"}'); }
+      const r = verifyRound(body);
+      if (!r.ok) return send(res, 200, 'application/json', JSON.stringify({ ok: false, error: r.why }));
+      res.setHeader('Set-Cookie', issuePass());
+      return send(res, 200, 'application/json', JSON.stringify({ ok: true, token: issueToken(req) }));
+    });
+  }
+  if (p === '/check') {
+    return send(res, 200, 'application/json', JSON.stringify({ ok: tokenOk(u.searchParams.get('token'), req) }), {
+      'Access-Control-Allow-Origin': '*'
+    });
+  }
+  send(res, 404, 'text/plain', 'not found');
+}
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -150,11 +224,30 @@ const server = http.createServer((req, res) => {
 
   if (p === '/health') return send(res, 200, 'text/plain', 'ok');
 
+  // --- proxy mode: everything not ours goes to the panel -----------------------
+  if (UPSTREAM) {
+    const isOurs =
+      p === '/g.js' || p === '/puzzle.html' || p === '/api/verify' || p === '/check';
+
+    if (isOurs) {
+      return handleOurs(req, res, u, p);
+    }
+
+    const pass = hasPassCookie(req);
+    if (!pass) {
+      // serve the gate page: puzzle first, zero landing bytes
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(GATE_PAGE);
+    }
+    return proxyToPanel(req, res);
+  }
+
   if (p === '/g.js' || p === '/gjs') {
     return send(res, 200, 'application/javascript; charset=utf-8', GJS, { 'Cache-Control': 'public, max-age=60' });
   }
 
-  if (p === '/' || p === '/puzzle.html') {    return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
+  if (p === '/' || p === '/puzzle.html') {
+    return send(res, 200, 'text/html; charset=utf-8', PUZZLE, {
       'Content-Security-Policy': "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'; img-src data:; connect-src 'self'; frame-ancestors *"
     });
   }
