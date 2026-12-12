@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -21,7 +21,7 @@
   var ok = t && Date.now() - (parseInt(String(t).split('.')[0], 10) || 0) < 43200000;
   if (!ok) document.getElementById('vg-cover'); // keep spinner
   var s = document.createElement('script');
-  s.src = 'https://valoseek-gate.onrender.com/g.js';
+  s.src = 'https://valoseek-gate.onrender.com/g.js?v=4';
   s.defer = true;
   document.body.appendChild(s);
 })();

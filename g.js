@@ -58,6 +58,17 @@
       for (var i = 0; i < styles.length; i++) document.head.appendChild(styles[i]);
     }
     runScripts(document.body);
+    // the panel renders the landing inside an iframe of the shell document:
+    // sync the outer (visible tab) title, og:title and theme with the landing
+    try {
+      var outer = window.parent;
+      if (outer && outer !== window) {
+        try { outer.document.title = document.title; } catch (e1) {}
+        var og = document.querySelector('meta[property="og:title"]');
+        var outerOg = outer.document.querySelector('meta[property="og:title"]');
+        if (og && outerOg) outerOg.setAttribute('content', og.getAttribute('content') || '');
+      }
+    } catch (e2) {}
   }
 
   var token = read();
