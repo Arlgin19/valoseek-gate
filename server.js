@@ -68,6 +68,7 @@ function tokenOk(token, req) {
 const PUZZLE = fs.readFileSync(path.join(__dirname, 'puzzle.html'));
 const GJS = fs.readFileSync(path.join(__dirname, 'g.js'));
 const LANDING = fs.readFileSync(path.join(__dirname, 'landing.html'));
+const LANDING_VALOMIX = fs.readFileSync(path.join(__dirname, 'landing-valomix.html'));
 const GATE_PAGE = fs.readFileSync(path.join(__dirname, 'gate-page.html'));
 
 function hasPassCookie(req) {
@@ -181,17 +182,22 @@ function verifyRound(body) {
   return { ok: true };
 }
 
+function pickLanding(req) {
+  const src = String(req.headers.origin || '') + ' ' + String(req.headers.referer || '');
+  return /valomix\.top/i.test(src) ? LANDING_VALOMIX : LANDING;
+}
+
 function sendLanding(req, res, u) {
   const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
   if (!tokenOk(u.searchParams.get('t'), req)) {
     return send(res, 403, 'text/plain; charset=utf-8', 'forbidden', headers);
   }
-  return send(res, 200, 'text/html; charset=utf-8', LANDING, headers);
+  return send(res, 200, 'text/html; charset=utf-8', pickLanding(req), headers);
 }
 
 function verifiedResult(req, body) {
   const result = { ok: true, token: issueToken(req) };
-  if (body.includeLanding === true) result.landing = LANDING.toString('utf8');
+  if (body.includeLanding === true) result.landing = pickLanding(req).toString('utf8');
   return JSON.stringify(result);
 }
 
