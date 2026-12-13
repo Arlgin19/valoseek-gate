@@ -229,6 +229,9 @@ function handleOurs(req, res, u, p) {
       'Access-Control-Allow-Origin': '*'
     });
   }
+  if (p === '/whoami') {
+    return send(res, 200, 'application/json', JSON.stringify({ ip: ip(req), ua: String(req.headers['user-agent'] || '') }));
+  }
   send(res, 404, 'text/plain', 'not found');
 }
 
