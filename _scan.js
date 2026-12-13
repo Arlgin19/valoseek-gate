@@ -1,0 +1,1 @@
+const fs=require('fs');const os=require('os');const t=fs.readFileSync(os.tmpdir()+'/wl.html','utf8');const ext=[...t.matchAll(/(?:src|href)=['"]([^'"]+)['"]/g)].map(m=>m[1]).filter(u=>u.startsWith('http')||u.startsWith('/'));console.log([...new Set(ext)].slice(0,25).join(String.fromCharCode(10)));console.log('scripts:',(t.match(/<script/g)||[]).length)
